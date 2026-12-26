@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>W11-X — Selective Tyre Cooling Rim</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #04070c; color: #e9eff8;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { background: radial-gradient(1100px 680px at 50% 35%, #162233 0%, #090e16 50%, #04060a 100%); }
+  #app { position: fixed; inset: 0; }
+  #app canvas { display: block; }
+
+  .panel {
+    position: fixed; z-index: 20;
+    background: rgba(8, 13, 20, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 14px;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+    user-select: none;
+  }
+
+  /* ---- top-left title & telemetry ---- */
+  #title { top: 22px; left: 22px; padding: 16px 18px; width: 328px; }
+  #title .eyebrow {
+    font-size: 9.5px; letter-spacing: 0.20em; text-transform: uppercase;
+    color: #00d2be; font-weight: 700; margin-bottom: 6px;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  #title h1 { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.18; }
+  #title h1 span { color: #00d2be; }
+  #title p { margin: 7px 0 0; font-size: 11.2px; color: #8b9db3; line-height: 1.5; }
+
+  .telemetry {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+    margin-top: 12px; padding-top: 11px; border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .metric {
+    background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px; padding: 6px 9px;
+  }
+  .metric .k {
+    font-size: 8.5px; letter-spacing: 0.12em; text-transform: uppercase; color: #718399;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .metric .v {
+    margin-top: 2px; font-size: 12.5px; font-weight: 700; color: #eaf2fb;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .metric .v.teal { color: #00d2be; }
+
+  .oneway-note {
+    margin-top: 10px; padding: 8px 10px; border-radius: 8px;
+    background: rgba(0, 210, 190, 0.08); border: 1px solid rgba(0, 210, 190, 0.25);
+    font-size: 10.5px; color: #bceee8; line-height: 1.45;
+  }
+  .oneway-note b { color: #00d2be; }
+
+  /* ---- bottom-left tyre thermal zone map ---- */
+  #thermalPanel { bottom: 22px; left: 22px; padding: 13px 15px; width: 328px; }
+  #thermalPanel h2 {
+    font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: #00d2be; margin: 0 0 9px; font-weight: 700;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .zone-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .zone-card {
+    background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 9px; padding: 7px 8px; text-align: center;
+  }
+  .zone-bar { height: 7px; border-radius: 4px; margin-bottom: 6px; transition: background 0.2s ease, box-shadow 0.2s ease; }
+  .zone-name { font-size: 9.5px; font-weight: 700; color: #e4eef8; line-height: 1.25; }
+  .zone-ring { font-size: 8.5px; color: #7a8da3; margin-top: 2px; }
+  .zone-temp {
+    margin-top: 4px; font-size: 12px; font-weight: 800;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .th-scale {
+    margin-top: 9px; display: flex; align-items: center; gap: 8px;
+    font-size: 9px; color: #8395aa; font-family: ui-monospace, Consolas, monospace;
+  }
+  .th-scale .grad {
+    flex: 1; height: 6px; border-radius: 3px;
+    background: linear-gradient(90deg, #0a8cf2 0%, #14e6bf 35%, #f5d112 68%, #ff2908 100%);
+  }
+
+  /* ---- top-right interactive 2D spiral selector ---- */
+  #selector { top: 22px; right: 22px; padding: 14px 16px; width: 274px; text-align: center; }
+  #selector h2 {
+    font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: #00d2be; margin: 0 0 6px; font-weight: 700; text-align: left;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  #selector .sub {
+    font-size: 10.5px; color: #7f92a8; text-align: left; margin: 0 0 10px; line-height: 1.4;
+  }
+  #rimMap { width: 220px; height: 220px; display: block; margin: 0 auto; }
+  #rimMap .cell {
+    stroke: #0c121a; stroke-width: 1.8; cursor: pointer;
+    transition: fill 0.14s ease, opacity 0.14s ease;
+  }
+  #rimMap .cell.open { fill: rgba(0, 210, 190, 0.72); }
+  #rimMap .cell.open:hover { fill: #5efce9; }
+  #rimMap .cell.closed { fill: rgba(42, 54, 70, 0.58); }
+  #rimMap .cell.closed:hover { fill: rgba(110, 130, 155, 0.75); }
+
+  .presets {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+    margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .presets button { padding: 6px 5px; font-size: 10px; }
+
+  /* ---- bottom-right view & flow controls ---- */
+  #controls {
+    bottom: 22px; right: 22px; padding: 9px;
+    display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 470px;
+  }
+  button {
+    appearance: none; cursor: pointer; font: inherit; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.03em; padding: 8px 11px; border-radius: 8px; color: #b9c7d9;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09);
+    transition: all 0.16s ease;
+  }
+  button:hover { color: #fff; background: rgba(255,255,255,0.11); border-color: rgba(255,255,255,0.20); }
+  button.on {
+    color: #04120f; background: #00d2be; border-color: #00d2be;
+    box-shadow: 0 0 18px rgba(0,210,190,0.32);
+  }
+
+  #hoverBadge {
+    position: fixed; z-index: 40; pointer-events: none; opacity: 0;
+    padding: 5px 9px; border-radius: 7px; font-size: 10.5px;
+    background: rgba(6, 11, 18, 0.88); border: 1px solid rgba(0,210,190,0.35);
+    color: #e6f2fa; backdrop-filter: blur(8px); transition: opacity 0.12s ease;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 960px) {
+    #selector { display: none; }
+    #title { width: 270px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+<div id="hoverBadge"></div>
+
+<div id="title" class="panel">
+  <div class="eyebrow">Active Wheel Aero · 30 Shutters</div>
+  <h1>Selective <span>Tyre Cooling</span> Rim</h1>
+  <p>10 curved spiral turbine vanes × 3 concentric rings. Click any opening directly on the 3D rim — or on the radial map — to open or close its shutter.</p>
+
+  <div class="telemetry">
+    <div class="metric"><div class="k">Open Shutters</div><div class="v teal" id="telOpen">10 / 30</div></div>
+    <div class="metric"><div class="k">Cooling Flow</div><div class="v teal" id="telFlow">18.5 L/s</div></div>
+    <div class="metric"><div class="k">Tyre Core</div><div class="v" id="telTemp">103.7 °C</div></div>
+    <div class="metric"><div class="k">Grip Window (91–99°C)</div><div class="v" id="telWindow">OVERHEATING</div></div>
+    <div class="metric"><div class="k">Precision Mode</div><div class="v teal" id="telMode">PRECISION</div></div>
+    <div class="metric"><div class="k">Aero Drag Delta</div><div class="v" id="telDrag">+1.10%</div></div>
+  </div>
+
+  <div class="oneway-note">
+    <b>1-Way Directional Intake:</b> Angled spiral shutters &amp; rear check-baffles draw cooling air from the <b>front (+Z) side only</b> while blocking reverse backflow.
+  </div>
+</div>
+
+<div id="selector" class="panel">
+  <h2>Individual Opening Control</h2>
+  <p class="sub">Click any of the 30 spiral apertures (Inner · Middle · Outer) to toggle it live.</p>
+  <svg id="rimMap" viewBox="0 0 220 220"></svg>
+  <div class="presets">
+    <button id="btnAllOpen">All Open</button>
+    <button id="btnAllClosed">All Closed</button>
+    <button id="btnAlt">Grip Window</button>
+    <button id="btnRing0">Inner (Fine)</button>
+    <button id="btnRing1">Mid (Bal.)</button>
+    <button id="btnRing2">Outer (Bulk)</button>
+  </div>
+</div>
+
+<div id="thermalPanel" class="panel">
+  <h2>Tyre Cooling Zones (Live)</h2>
+  <div id="zoneGrad" style="height:10px;border-radius:5px;margin-bottom:9px;border:1px solid rgba(255,255,255,0.12);transition:background 0.2s ease;"></div>
+  <div class="zone-grid">
+    <div class="zone-card">
+      <div class="zone-bar" id="barInner"></div>
+      <div class="zone-name">Inner Shoulder<br />&amp; Brake Core</div>
+      <div class="zone-ring">Inner · Fine (±1.2°C)</div>
+      <div class="zone-temp" id="zInner">112.0 °C</div>
+    </div>
+    <div class="zone-card">
+      <div class="zone-bar" id="barCentre"></div>
+      <div class="zone-name">Centre Tread<br />&amp; Carcass</div>
+      <div class="zone-ring">Mid · Bal. (±2.1°C)</div>
+      <div class="zone-temp" id="zCentre">87.6 °C</div>
+    </div>
+    <div class="zone-card">
+      <div class="zone-bar" id="barOuter"></div>
+      <div class="zone-name">Outer Shoulder<br />&amp; Sidewall</div>
+      <div class="zone-ring">Outer · Bulk (±3.1°C)</div>
+      <div class="zone-temp" id="zOuter">112.0 °C</div>
+    </div>
+  </div>
+  <div class="th-scale">
+    <span>80°C Cool</span>
+    <div class="grad"></div>
+    <span>118°C Hot</span>
+  </div>
+</div>
+
+<div id="controls" class="panel">
+  <button id="btnThermal" class="on">Thermal map</button>
+  <button id="btnSpin" class="on">Spin wheel</button>
+  <button id="btnFlow" class="on">Intake flow</button>
+  <button id="btnReverse">Test reverse (1-way)</button>
+  <button id="btnTyre" class="on">Tyre shell</button>
+  <button id="btnFrontView">Intake side</button>
+  <button id="btnBackView">Blocked side</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="rim.js?v=6"></script>
+<script src="nav.js?v=2"></script>
+</body>
+</html>

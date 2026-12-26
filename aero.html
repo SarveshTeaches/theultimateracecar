@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>W11 Aerodynamics — Wind Tunnel & ANSYS CFD Simulation</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #04070c; color: #e9eff8;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { background: radial-gradient(1200px 680px at 50% 30%, #121d2d 0%, #070b12 52%, #030509 100%); }
+  #app { position: fixed; inset: 0; }
+  #app canvas { display: block; }
+
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+
+  .lbl {
+    position: absolute; transform: translate(-50%, -50%);
+    display: flex; align-items: center; gap: 6px;
+    white-space: nowrap; pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  .lbl .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #00d2be; box-shadow: 0 0 10px rgba(0,210,190,0.95);
+    flex: 0 0 auto;
+  }
+  .lbl .txt {
+    font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    color: #d6eef0; background: rgba(6, 12, 18, 0.78);
+    border: 1px solid rgba(0, 210, 190, 0.30);
+    padding: 3px 7px; border-radius: 5px;
+    backdrop-filter: blur(6px);
+  }
+
+  .panel {
+    position: fixed;
+    z-index: 20;
+    background: rgba(8, 13, 20, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 13px;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.50);
+    user-select: none;
+  }
+
+  /* ---- top-left solver & telemetry ---- */
+  #title { top: 22px; left: 22px; padding: 14px 17px; width: 328px; }
+  #title .eyebrow {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: #00d2be; font-weight: 700; margin-bottom: 6px;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  #title .eyebrow .pulse {
+    width: 7px; height: 7px; border-radius: 50%; background: #20e35b;
+    box-shadow: 0 0 8px #20e35b;
+  }
+  #title h1 { margin: 0; font-size: 17.5px; font-weight: 800; line-height: 1.2; letter-spacing: 0.01em; }
+  #title .sub { margin: 5px 0 10px; font-size: 11px; color: #8496ac; line-height: 1.45; }
+
+  .mode-tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 11px;
+  }
+  .mode-tabs button {
+    padding: 7px 8px; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
+  }
+
+  .telemetry {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    padding-top: 9px; border-top: 1px solid rgba(255,255,255,0.07);
+  }
+  .metric {
+    background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px; padding: 6px 8px;
+  }
+  .metric .k {
+    font-size: 8.5px; letter-spacing: 0.12em; text-transform: uppercase; color: #718399;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .metric .v {
+    margin-top: 2px; font-size: 12px; font-weight: 700; color: #e9f2fc;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .metric .v.teal { color: #00d2be; }
+
+  #title .hint {
+    margin: 9px 0 0; font-size: 9px; color: #5b6d82; letter-spacing: 0.08em; text-transform: uppercase;
+  }
+
+  /* ---- vertical ANSYS Fluent colorbar ---- */
+  #colorbar {
+    bottom: 22px; left: 22px; padding: 12px 13px; width: 122px;
+  }
+  #colorbar .cap {
+    font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
+    color: #93a7be; font-weight: 700; margin-bottom: 8px; line-height: 1.3;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  #colorbar .wrap { display: flex; gap: 9px; align-items: stretch; height: 158px; }
+  #cbBar {
+    width: 14px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.16);
+    background: linear-gradient(180deg,
+      #ff1122 0%, #ff5a00 12%, #ffd014 28%, #20e35b 48%, #00d9ff 66%, #0066ff 84%, #0b1f75 100%);
+  }
+  #cbBar.tunnel {
+    background: linear-gradient(180deg, #ffffff 0%, #dff8ff 24%, #9ad7e6 55%, #2a4560 100%);
+  }
+  #colorbar .ticks {
+    display: flex; flex-direction: column; justify-content: space-between;
+    font-size: 10px; color: #a7bacf; font-family: ui-monospace, Consolas, monospace;
+  }
+  #colorbar .ticks span { display: flex; align-items: center; gap: 4px; }
+  #colorbar .ticks span::before { content: ""; width: 4px; height: 1px; background: rgba(255,255,255,0.35); }
+
+  /* ---- top-right CFD setup & slice controls ---- */
+  #setup {
+    top: 22px; right: 22px; width: 274px; padding: 14px 16px;
+  }
+  #setup h2 {
+    font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: #00d2be; margin: 0 0 11px; font-weight: 700;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .ctrl-row { margin-bottom: 11px; }
+  .ctrl-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 10.5px; color: #9db0c6; margin-bottom: 4px;
+  }
+  .ctrl-head b {
+    color: #e8f1fb; font-family: ui-monospace, Consolas, monospace; font-size: 10.5px;
+  }
+  input[type="range"] {
+    width: 100%; accent-color: #00d2be; cursor: pointer; height: 4px;
+    background: rgba(255,255,255,0.12); border-radius: 4px;
+  }
+
+  .cam-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);
+  }
+  .cam-grid button { padding: 7px 8px; font-size: 10.5px; }
+
+  /* ---- bottom-right layer toggles ---- */
+  #controls {
+    bottom: 22px; right: 22px; padding: 9px;
+    display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 440px;
+  }
+  button {
+    appearance: none; cursor: pointer; font: inherit; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.03em; padding: 8px 11px; border-radius: 8px; color: #b9c7d9;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09);
+    transition: all 0.16s ease;
+  }
+  button:hover { color: #fff; background: rgba(255,255,255,0.11); border-color: rgba(255,255,255,0.20); }
+  button.on {
+    color: #04120f; background: #00d2be; border-color: #00d2be;
+    box-shadow: 0 0 18px rgba(0,210,190,0.32);
+  }
+
+  @media (max-width: 980px) {
+    #setup { display: none; }
+    #title { width: 280px; }
+  }
+  @media (max-width: 720px) {
+    #colorbar { display: none; }
+    #controls { left: 16px; right: 16px; max-width: none; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+<div id="labels"></div>
+
+<div id="title" class="panel">
+  <div class="eyebrow"><span class="pulse"></span>ANSYS CFD · k-ω SST · Rolling Road</div>
+  <h1>W11 Wind Tunnel &amp; CFD</h1>
+  <p class="sub">Interactive rolling-road test section with velocity contour cut-planes, smoke-rake streamlines, and Q-criterion vortex cores.</p>
+
+  <div class="mode-tabs">
+    <button id="btnModeCfd" class="on">ANSYS CFD</button>
+    <button id="btnModeTunnel">Wind Tunnel</button>
+  </div>
+
+  <div class="telemetry">
+    <div class="metric"><div class="k">Downforce</div><div class="v teal" id="telDF">17.28 kN</div></div>
+    <div class="metric"><div class="k">Drag</div><div class="v" id="telDrag">4.66 kN</div></div>
+    <div class="metric"><div class="k">L/D Ratio</div><div class="v" id="telLD">3.71</div></div>
+    <div class="metric"><div class="k">Reynolds</div><div class="v" id="telRe">26.4M</div></div>
+    <div class="metric"><div class="k">Dyn. q∞</div><div class="v" id="telQ">2.95 kPa</div></div>
+    <div class="metric"><div class="k">Wing State</div><div class="v teal" id="telMode">HIGH DF</div></div>
+  </div>
+  <div class="hint">Drag orbit · Right-drag pan · Scroll zoom</div>
+</div>
+
+<div id="colorbar" class="panel">
+  <div class="cap">Velocity<br />Mag. [m/s]</div>
+  <div class="wrap">
+    <div id="cbBar"></div>
+    <div class="ticks">
+      <span id="cbMax">119</span>
+      <span id="cbHi">90</span>
+      <span id="cbMid">60</span>
+      <span id="cbLo">30</span>
+      <span id="cbMin">0</span>
+    </div>
+  </div>
+</div>
+
+<div id="setup" class="panel">
+  <h2>Solver &amp; Cut-Planes</h2>
+
+  <div class="ctrl-row">
+    <div class="ctrl-head"><span>Freestream V∞</span><b id="valSpeed">250 km/h (69.4 m/s)</b></div>
+    <input id="rngSpeed" type="range" min="100" max="340" step="10" value="250" />
+  </div>
+
+  <div class="ctrl-row">
+    <div class="ctrl-head"><span>X-Slice (Vertical)</span><b id="valSliceX">+0.00 m</b></div>
+    <input id="rngSliceX" type="range" min="-1.10" max="1.10" step="0.05" value="0.00" />
+  </div>
+
+  <div class="ctrl-row" style="margin-bottom:4px">
+    <div class="ctrl-head"><span>Z-Slice (Wake Plane)</span><b id="valSliceZ">-3.05 m</b></div>
+    <input id="rngSliceZ" type="range" min="-4.20" max="2.60" step="0.10" value="-3.05" />
+  </div>
+
+  <div class="cam-grid">
+    <button id="camHero">3/4 Tunnel</button>
+    <button id="camSide">Side Slice</button>
+    <button id="camWake">Rear Wake</button>
+    <button id="camTop">Top Plan</button>
+  </div>
+</div>
+
+<div id="controls" class="panel">
+  <button id="btnSliceX" class="on">X-Slice</button>
+  <button id="btnSliceZ">Z-Slice</button>
+  <button id="btnStream" class="on">Streamlines</button>
+  <button id="btnParticles" class="on">Tracers</button>
+  <button id="btnVortex" class="on">Vortices</button>
+  <button id="btnTunnel" class="on">Tunnel</button>
+  <button id="btnDrs">DRS open</button>
+  <button id="btnLabels" class="on">Labels</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="core.js"></script>
+<script src="model.js"></script>
+<script src="details.js"></script>
+<script src="glb.js"></script>
+<script src="aero.js?v=3"></script>
+<script src="nav.js?v=2"></script>
+</body>
+</html>

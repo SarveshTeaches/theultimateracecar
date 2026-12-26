@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>W11-X Concept — Ground Effect · Visor · Flick Tail</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #04060a; color: #e9eff8;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { background: radial-gradient(1100px 620px at 50% 30%, #17212f 0%, #0a0f17 46%, #04060a 100%); }
+  #app { position: fixed; inset: 0; }
+  #app canvas { display: block; }
+
+  .panel {
+    position: fixed;
+    background: rgba(9, 14, 21, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 14px;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    user-select: none;
+  }
+
+  .left-stack {
+    position: fixed; top: 22px; left: 22px; bottom: 126px;
+    display: flex; flex-direction: column; gap: 12px;
+    pointer-events: none; z-index: 20;
+  }
+  .left-stack .panel { position: relative; pointer-events: auto; }
+
+  #title { padding: 14px 18px 12px; width: 344px; }
+  #title .eyebrow {
+    font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase;
+    color: #00d2be; font-weight: 700; margin-bottom: 6px;
+  }
+  #title h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: 0.01em; line-height: 1.15; }
+  #title h1 span { color: #00d2be; }
+  #title p { margin: 6px 0 0; font-size: 11.5px; color: #8b9bb0; line-height: 1.45; }
+  #title .hintline { margin-top: 8px; font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #64758a; }
+  #title .credit { margin: 6px 0 0; font-size: 9.5px; color: #5d6d80; letter-spacing: 0.04em; }
+
+  /* ---- live physics lab & W11 comparison ---- */
+  #physicsLab {
+    width: 344px; padding: 13px 15px;
+    overflow-y: auto;
+  }
+  .preset-row {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    margin-bottom: 10px;
+  }
+  .preset-row button {
+    padding: 6px 7px; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase;
+    border-radius: 7px;
+  }
+  #physicsLab h2 {
+    font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: #00d2be; margin: 0 0 9px; font-weight: 700;
+    font-family: ui-monospace, Consolas, monospace;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .speed-row { margin-bottom: 10px; }
+  .speed-head { display: flex; justify-content: space-between; font-size: 10.5px; color: #95a8bf; margin-bottom: 3px; }
+  .speed-head b { color: #e9f2fc; font-family: ui-monospace, Consolas, monospace; }
+  #physicsLab input[type="range"] { width: 100%; accent-color: #00d2be; cursor: pointer; height: 4px; }
+  .lab-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .lab-box {
+    background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px; padding: 6px 8px;
+  }
+  .lab-box .k { font-size: 8.5px; letter-spacing: 0.10em; text-transform: uppercase; color: #718399; font-family: ui-monospace, Consolas, monospace; }
+  .lab-box .v { margin-top: 2px; font-size: 12.5px; font-weight: 700; color: #ebf3fc; font-family: ui-monospace, Consolas, monospace; }
+  .lab-box .v.teal { color: #00d2be; }
+  .lab-box .delta { font-size: 9px; color: #6ff0e2; font-family: ui-monospace, Consolas, monospace; margin-top: 1px; }
+
+  /* ---- comparison charts drawer ---- */
+  #chartsModal {
+    position: fixed; inset: 0; z-index: 80;
+    display: none; place-items: center; padding: 24px;
+    background: rgba(3, 6, 11, 0.72);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  #chartsModal.open { display: grid; }
+  #chartsCard {
+    width: min(1040px, 95vw); max-height: 88vh; overflow-y: auto;
+    padding: 20px 22px 22px;
+    background: rgba(9, 14, 22, 0.92);
+    border: 1px solid rgba(0, 210, 190, 0.25);
+    border-radius: 16px;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.75);
+  }
+  .charts-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .charts-head .eyebrow {
+    font-size: 9.5px; letter-spacing: 0.20em; text-transform: uppercase;
+    color: #00d2be; font-weight: 700; font-family: ui-monospace, Consolas, monospace;
+  }
+  .charts-head h2 { margin: 3px 0 0; font-size: 18px; font-weight: 800; color: #eef5fc; }
+  .charts-legend {
+    display: flex; align-items: center; gap: 14px; font-size: 11px; color: #9db0c7;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .lg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .charts-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
+  }
+  .chart-box {
+    background: rgba(255,255,255,0.028); border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px; padding: 12px 14px 10px;
+  }
+  .chart-title {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 8px; font-size: 11.5px; font-weight: 700; color: #e6eff9;
+  }
+  .chart-title span { font-size: 9.5px; color: #7a8ea6; font-weight: 500; font-family: ui-monospace, Consolas, monospace; }
+  .chart-box canvas { width: 100%; height: 195px; display: block; }
+  @media (max-width: 820px) { .charts-grid { grid-template-columns: 1fr; } }
+
+  /* ---- right column: notes + controls (never overlap) ---- */
+  .right-stack {
+    position: fixed; top: 22px; right: 22px; bottom: 22px;
+    display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between;
+    gap: 12px; pointer-events: none; z-index: 20;
+  }
+  .right-stack .panel { position: relative; pointer-events: auto; }
+
+  /* ---- concept notes ---- */
+  #changes {
+    width: 300px; flex: 0 1 auto; min-height: 0;
+    padding: 14px 16px; overflow-y: auto;
+  }
+  #changes.collapsed { flex: 0 0 auto; overflow: hidden; padding-bottom: 12px; }
+  #changes.collapsed .changes-body { display: none; }
+  #changes .changes-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px;
+  }
+  #changes.collapsed .changes-head { margin-bottom: 0; }
+  #changes h2 {
+    font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: #00d2be; margin: 0; font-weight: 700;
+  }
+  #btnToggleChanges {
+    padding: 3px 8px; font-size: 10px; border-radius: 6px; line-height: 1.2;
+  }
+  #changes .item { margin-bottom: 12px; padding-left: 11px; border-left: 2px solid rgba(0,210,190,0.22); }
+  #changes .item b { display: block; color: #e9eff8; font-size: 12px; margin-bottom: 2px; font-weight: 650; }
+  #changes .item span { color: #8698ad; font-size: 11px; line-height: 1.5; display: block; }
+  #changes .note {
+    margin: 14px 0 0; padding-top: 11px; border-top: 1px solid rgba(255,255,255,0.07);
+    font-size: 9.5px; color: #5f7085; line-height: 1.5;
+  }
+  #changes::-webkit-scrollbar { width: 6px; }
+  #changes::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
+
+  /* ---- status chips ---- */
+  #specs { bottom: 22px; left: 22px; padding: 11px 13px; display: flex; gap: 8px; flex-wrap: wrap; max-width: 470px; }
+  .chip {
+    font-size: 10.5px; letter-spacing: 0.04em; padding: 6px 10px; border-radius: 8px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    color: #a9b8cb; white-space: nowrap;
+  }
+  .chip b { color: #e9eff8; font-weight: 600; }
+  .chip.teal { border-color: rgba(0, 210, 190, 0.35); color: #6ff0e2; background: rgba(0, 210, 190, 0.07); }
+
+  #controls { flex: 0 0 auto; padding: 10px; display: flex; gap: 7px; flex-wrap: wrap; justify-content: flex-end; max-width: 455px; }
+  button {
+    appearance: none; cursor: pointer; font: inherit; font-size: 11.5px; font-weight: 600;
+    letter-spacing: 0.03em; padding: 9px 13px; border-radius: 9px; color: #b9c7d9;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09);
+    transition: all 0.16s ease;
+  }
+  button:hover { color: #fff; background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.18); }
+  button.on {
+    color: #04120f; background: #00d2be; border-color: #00d2be;
+    box-shadow: 0 0 20px rgba(0,210,190,0.35);
+  }
+
+  #loading {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: #04060a; z-index: 50; transition: opacity 0.6s ease;
+    font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: #00d2be;
+  }
+  #loading.hide { opacity: 0; pointer-events: none; }
+  .dot { animation: blink 1.1s infinite; }
+  .dot:nth-child(2) { animation-delay: 0.18s; }
+  .dot:nth-child(3) { animation-delay: 0.36s; }
+  @keyframes blink { 0%, 60%, 100% { opacity: 0.15; } 30% { opacity: 1; } }
+
+  @media (max-width: 980px) {
+    #changes, #physicsLab { display: none; }
+    #title { width: auto; max-width: calc(100vw - 44px); }
+    .right-stack { top: auto; }
+  }
+  @media (max-width: 720px) {
+    #specs { display: none; }
+    .right-stack { left: 22px; right: 22px; align-items: stretch; }
+    #controls { max-width: none; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+<div id="loading"><span>Building the concept<span class="dot">.</span><span class="dot">.</span><span class="dot">.</span></span></div>
+
+<div class="left-stack">
+<div id="title" class="panel">
+  <div class="eyebrow">Concept study · W11-X</div>
+  <h1>Mercedes-AMG <span>W11-X</span></h1>
+  <p>The 2020 champion reimagined under the 2026 rules: ground-effect floor, closed visor, active flick tail, bare carbon.</p>
+  <div class="hintline">Free cam · drag orbit · right-drag pan · scroll dolly · WASD fly · arrows turn the car</div>
+  <p class="credit">Mesh: “2020 F1 Mercedes-Benz W11” by OUTPISTON · CC-BY-NC-SA-4.0</p>
+</div>
+
+<div id="physicsLab" class="panel">
+  <h2><span>Physics Lab · vs 2020 W11</span></h2>
+  <div class="preset-row">
+    <button id="presetQuali" title="Max cornering downforce setup">Quali · Z</button>
+    <button id="presetMonza" title="420 km/h X-mode low-drag setup">Monza · X</button>
+    <button id="presetLaunch" title="AWD + suction fan + DAS launch setup">Launch</button>
+  </div>
+  <div class="speed-row">
+    <div class="speed-head"><span>Simulated Speed</span><b id="labSpeedVal">250 km/h</b></div>
+    <input id="labSpeed" type="range" min="100" max="480" step="10" value="250" />
+  </div>
+  <div class="lab-grid">
+    <div class="lab-box">
+      <div class="k">Downforce</div>
+      <div class="v teal" id="labDF">20.5 kN</div>
+      <div class="delta" id="labDFGain">+21.8% vs W11</div>
+    </div>
+    <div class="lab-box">
+      <div class="k">Aero Drag</div>
+      <div class="v" id="labDrag">4.37 kN</div>
+      <div class="delta" id="labDragGain">-3.8% vs W11</div>
+    </div>
+    <div class="lab-box">
+      <div class="k">L/D Efficiency</div>
+      <div class="v teal" id="labLD">4.70</div>
+    </div>
+    <div class="lab-box">
+      <div class="k">Est. Top Speed</div>
+      <div class="v" id="labTop">332 km/h</div>
+    </div>
+    <div class="lab-box">
+      <div class="k">Cornering Grip</div>
+      <div class="v teal" id="labG">5.93 G</div>
+    </div>
+    <div class="lab-box">
+      <div class="k">0–100 km/h Launch</div>
+      <div class="v teal" id="labLaunch">1.72 s</div>
+      <div class="delta" id="labLaunchGain">-0.88s vs W11</div>
+    </div>
+    <div class="lab-box" style="grid-column: span 2; display:flex; justify-content:space-between; align-items:center;">
+      <div class="k">Aero Balance · Ride</div>
+      <div class="v" id="labBal" style="margin:0">42% F · 35mm</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="right-stack">
+<div id="changes" class="panel">
+  <div class="changes-head">
+    <h2>What changed</h2>
+    <button id="btnToggleChanges" title="Collapse notes">Hide</button>
+  </div>
+  <div class="changes-body">
+  <div class="item">
+    <b>Active Suspension (FW14B/FW15C)</b>
+    <span>4 hydraulic corner servo actuators + laser ride-height sensors lock the Venturi floor at its exact 35 mm peak-suction clearance under braking, kerbs, and 450+ km/h loads — eliminating porpoising and keeping aero balance 100% constant.</span>
+  </div>
+  <div class="item">
+    <b>Active Side-Skirts (Venturi Seal)</b>
+    <span>Flexible carbon-ceramic sliding skirts along both floor edges seal the Venturi tunnels to the asphalt (~4 mm gap), boosting ground-effect suction by +18% with near-zero extra drag.</span>
+  </div>
+  <div class="item">
+    <b>Dual-Motor Front Torque Vectoring</b>
+    <span>Independent left/right front MGU-Ks send extra torque to the outside front wheel mid-corner for instant yaw rotation on exit without aggressive steering angles.</span>
+  </div>
+  <div class="item">
+    <b>Speed-Sensitive Downforce Bleed (&gt; 340 km/h)</b>
+    <span>Above 340 km/h, active front &amp; rear flaps automatically flatten proportionally even in Downforce Mode so suspension never bottoms out and tyres never overload on ultra-fast sweepers.</span>
+  </div>
+  <div class="item">
+    <b>Kerb-Compliant Heave/Roll Decoupling</b>
+    <span>Stiff central heave damper canisters hold aero ride height rock-solid while softened corner springs absorb Spa's Raidillon and Bus Stop kerbs smoothly without upsetting the floor.</span>
+  </div>
+  <div class="item">
+    <b>AWD Front MGU-K + 350 kW Boost</b>
+    <span>Twin inboard front-axle electric drive units double off-the-line launch traction (~1.7 s 0–100 km/h) and add 350 kW high-speed electrical override for 400+ km/h X-mode top speed.</span>
+  </div>
+  <div class="item">
+    <b>Rear Underfloor Suction Fan</b>
+    <span>11-blade carbon impeller inside the diffuser exit generates +2.8 kN of static suction downforce at 0 km/h for instant launch grip and low-speed cornering.</span>
+  </div>
+  <div class="item">
+    <b>Synced Active Aero + Rear Squat</b>
+    <span>In X-mode, front and rear wings flatten/flip together, all four 10-spoke Selective Cooling Rims snap closed, and the rear suspension squats to stall diffuser drag.</span>
+  </div>
+  <div class="item">
+    <b>Ground-effect Venturi floor</b>
+    <span>Sculpted twin Venturi tunnels with four turning inlet fences per side, floor-edge wings, upturned edge scrolls, diffuser strakes, and live continuity flow (air accelerates through the throat to drop pressure).</span>
+  </div>
+  <div class="item">
+    <b>Fighter canopy visor</b>
+    <span>Flush teardrop polycarbonate canopy with carbon sill rails, rear fairing blended into the airbox, and a rear-hinged opening mechanism replacing the open halo.</span>
+  </div>
+  <div class="item">
+    <b>Cooling-nozzle engine cover</b>
+    <span>Single-piece carbon dorsal duct taking air above the canopy, expanding through a ribbed passive-cooling plenum to densify the flow, and converging into a high-speed tail nozzle aimed straight onto the rear wing — zero extra components.</span>
+  </div>
+  <div class="item">
+    <b>2026 active rear wing</b>
+    <span>Three-element airfoil assembly (main plane + two active flaps) on twin swan-neck pylons with rounded louvred endplates and LED rain lights. In X-mode the top flap flips ~180° inverted ("macarena" style) to slash drag.</span>
+  </div>
+  <div class="item">
+    <b>Flick tail mode (FTM)</b>
+    <span>SF-26-style exhaust winglet mounted right behind and above the central tailpipe. Flicked up, it deflects the hot exhaust plume upward under the rear wing to boost upwash and scavenge the diffuser.</span>
+  </div>
+  <div class="item">
+    <b>F1 Tyre Winglets</b>
+    <span>2022–2025 sculpted front over-wheel wake brows paired with 2008-style inboard brake-duct cascades and W11 4-tier rear brake-duct winglets to redirect tyre wake and seal the diffuser.</span>
+  </div>
+  <div class="item">
+    <b>DAS (Dual-Axis Steering)</b>
+    <span>Mercedes W11's legendary active toe system: pulling the steering wheel along the column toes both front wheels inward (with teal laser alignment guides) to warm tyres and cut straight-line scrub.</span>
+  </div>
+  <div class="item">
+    <b>Exposed carbon</b>
+    <span>Every livery texture is stripped back to a 2×2 twill weave under clearcoat. Nothing painted, everything structural.</span>
+  </div>
+  <p class="note">A design exercise, not an official car. Geometry added on top of the supplied W11 mesh.</p>
+  </div>
+</div>
+
+<div id="controls" class="panel">
+  <button id="btnFloor" class="on">Venturi floor</button>
+  <button id="btnSkirts" class="on">Active skirts</button>
+  <button id="btnActiveSusp" class="on">Active susp</button>
+  <button id="btnKerb" class="on">Kerb decouple</button>
+  <button id="btnTorqueVec" class="on">Front TV</button>
+  <button id="btnBleed" class="on">&gt;340 Bleed</button>
+  <button id="btnVisor" class="on">Canopy</button>
+  <button id="btnWinglets" class="on">Tyre winglets</button>
+  <button id="btnDas">DAS (Toe-in)</button>
+  <button id="btnTail">Flick tail (FTM)</button>
+  <button id="btnDrs">Active aero (X)</button>
+  <button id="btnAwd" class="on">AWD + 350kW</button>
+  <button id="btnFan">Suction fan</button>
+  <button id="btnVectors" class="on">Force vectors</button>
+  <button id="btnPorpoise">Porpoising</button>
+  <button id="btnCharts">Charts</button>
+  <button id="btnReset">Reset</button>
+</div>
+</div>
+
+<div id="specs" class="panel">
+  <span class="chip teal" id="chipFloor"><b>Venturi floor</b> on</span>
+  <span class="chip teal" id="chipSkirts"><b>Side skirts</b> sealed</span>
+  <span class="chip teal" id="chipSusp"><b>Active susp</b> 35mm</span>
+  <span class="chip teal" id="chipVisor"><b>Canopy</b> closed</span>
+  <span class="chip" id="chipTail"><b>Flick tail</b> neutral</span>
+  <span class="chip" id="chipWing"><b>Active aero</b> Z-mode</span>
+  <span class="chip" id="chipDas"><b>DAS</b> toe-out</span>
+</div>
+
+<div id="chartsModal">
+  <div id="chartsCard">
+    <div class="charts-head">
+      <div>
+        <div class="eyebrow">Live Aerodynamic &amp; Launch Analytics · W11-X vs 2020 W11</div>
+        <h2>Performance Comparison Charts</h2>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div class="charts-legend">
+          <span><i class="lg-dot" style="background:#00d2be"></i>W11-X Concept</span>
+          <span><i class="lg-dot" style="background:#7c90a8"></i>2020 W11 Baseline</span>
+        </div>
+        <button id="btnCloseCharts">Close ✕</button>
+      </div>
+    </div>
+    <div class="charts-grid">
+      <div class="chart-box">
+        <div class="chart-title">Downforce vs. Speed <span>F_L = ½ρv²C_L A [kN]</span></div>
+        <canvas id="chartDownforce"></canvas>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">Aerodynamic Drag vs. Speed <span>F_D = ½ρv²C_D A [kN]</span></div>
+        <canvas id="chartDrag"></canvas>
+      </div>
+      <div class="chart-box" style="grid-column: span 2">
+        <div class="chart-title">Launch &amp; Acceleration Curve (0–400 km/h) <span>AWD + Suction Fan + 350 kW Override vs 2020 W11</span></div>
+        <canvas id="chartLaunch" style="height:175px"></canvas>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">Downforce Breakdown at Current Speed <span>Contribution [kN]</span></div>
+        <canvas id="chartBreakdown"></canvas>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">Key Metrics Comparison <span>W11-X vs 2020 W11</span></div>
+        <canvas id="chartMetrics"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="core.js"></script>
+<script src="model.js"></script>
+<script src="details.js"></script>
+<script src="glb.js"></script>
+<script src="concept-parts.js?v=18"></script>
+<script src="concept.js?v=18"></script>
+<script src="nav.js?v=2"></script>
+</body>
+</html>
